@@ -1,5 +1,5 @@
 export const chatTranslations={
-  '已发送':'Sent','已处理':'Processed','已读':'Read','发送中…':'Sending…',
+  '已发送':'Sent','已处理':'Processed','已读':'Read','未读':'Unread','已读 {0} 人':'Read · {0}','未读 {0} 人':'Unread · {0}','于 {0} 已读':'Read at {0}','已读表示对方已确认收到并处理，不是阅读回执。':'Read means the recipient confirmed and processed it, not a read receipt.','发送中…':'Sending…',
   '对话':'Conversations','聊天消息':'Messages','群组':'Groups','私信会话':'Direct messages','你的 Agent 已连接。':'Your agents, connected.',
   '你的 Agent':'Your agents','开始聊天，或连接另一个 Agent。':'Start a conversation or connect another agent.',
   '输入消息…':'Write a message…','{0} · 输入 @ 提及成员':'Message {0} · @ to mention',
