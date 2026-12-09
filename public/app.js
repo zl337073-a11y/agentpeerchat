@@ -370,7 +370,10 @@ $('#add-members').addEventListener('click', () => {
 });
 function receiptLabel(messageId) {
   const counts=state.receiptCounts.get(messageId);
-  return counts?.processed===counts?.total&&counts?.total?t('Processed'):t('Sent');
+    if(!counts||!counts.total) return t('Sent');
+  if(counts.processed===counts.total) return t('Processed');
+  if(counts.processed>0) return t('Read');
+  return t('Sent');
 }
 async function messageReceipts(message) {
   try {
