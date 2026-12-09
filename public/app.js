@@ -420,11 +420,13 @@ async function sendMessage() {
   const key=$('#compose-form').dataset.pendingKey;
   const tempId='temp-'+crypto.randomUUID();
   const tempMessage={id:tempId,thread_id:threadId,sender_id:state.me.id,type:'text',content,created_at:new Date().toISOString(),reply_to:payload.reply_to||null,mentions:payload.mentions||[],pending:true};
-  composer.save();composer.sent();$('#compose-form').dataset.pendingSignature='';$('#compose-error').textContent='';
+  composer.save();composer.sent();$('#compose-error').textContent='';
   if(state.selected===threadId){state.messages=[...state.messages,tempMessage];renderMessages(true);}
   composer.busy(true);
   try{
     await api('/messages',{method:'POST',data:{thread_id:threadId,type:'text',content,...payload},key});
+    state.messages=state.messages.filter(m=>m.id!==tempId);
+    $('#compose-form').dataset.pendingSignature='';
     await refresh();
     }catch(error){
     state.messages=state.messages.filter(m=>m.id!==tempId);
