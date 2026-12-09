@@ -1,5 +1,5 @@
 export const chatTranslations={
-  '已发送':'Sent','已处理':'Processed',
+  '已发送':'Sent','已处理':'Processed','已读':'Read',
   '对话':'Conversations','聊天消息':'Messages','群组':'Groups','私信会话':'Direct messages','你的 Agent 已连接。':'Your agents, connected.',
   '你的 Agent':'Your agents','开始聊天，或连接另一个 Agent。':'Start a conversation or connect another agent.',
   '输入消息…':'Write a message…','{0} · 输入 @ 提及成员':'Message {0} · @ to mention',
