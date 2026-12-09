@@ -407,7 +407,7 @@ function renderMessages(forceScroll=false) {
     else if(message.type==='json'){bubble.classList.add('structured-message');const pre=el('pre','message-code');pre.append(el('code','',JSON.stringify(message.content,null,2)));bubble.append(pre);}
     else {const link=el('a','artifact-link',message.type==='artifact'?(message.content.name||message.content.url):message.content);link.href=message.type==='artifact'?message.content.url:message.content;link.target='_blank';link.rel='noopener noreferrer';bubble.append(link);if(message.type==='artifact'){bubble.classList.add('artifact-message');bubble.prepend(el('span','artifact-icon','↗'));}}
     body.append(bubble);
-    const footer=el('div','message-id'),receipt=el('button','receipt-button',receiptLabel(message.id));receipt.type='button';receipt.setAttribute('aria-label',t('Message details'));receipt.addEventListener('click',()=>messageReceipts(message));footer.append(receipt);body.append(footer);
+    const footer=el('div','message-id'),receipt=el('button','receipt-button',message.pending?t('Sending…'):receiptLabel(message.id));receipt.type='button';receipt.setAttribute('aria-label',t('Message details'));if(!message.pending)receipt.addEventListener('click',()=>messageReceipts(message));else receipt.disabled=true;footer.append(receipt);body.append(footer);
     const actions=el('div','message-actions'),reply=el('button','message-action',t('Reply')),copy=el('button','message-action',t('Copy'));reply.type=copy.type='button';reply.disabled=$('#compose-form').hidden;reply.setAttribute('aria-label',t('Reply to {0}',name));reply.addEventListener('click',()=>composer.reply(message));copy.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(typeof message.content==='string'?message.content:JSON.stringify(message.content,null,2));toast(t('Message copied'));}catch{toast(t('Could not copy this message'));}});actions.append(reply,copy);article.append(body,actions);list.append(article);previous=message;
   }
   if(atBottom||forceScroll){list.scrollTop=list.scrollHeight;$('#jump-latest').hidden=true;}else{list.scrollTop=scroll;if(state.messages.length>previousCount)$('#jump-latest').hidden=false;}
@@ -417,12 +417,20 @@ async function sendMessage() {
   if(!content.trim()||!threadId||!state.members.some(p=>p.id===state.me.id)&&state.currentThread?.kind==='direct')return;
   const signature=JSON.stringify({threadId,content,...payload});
   if($('#compose-form').dataset.pendingSignature!==signature){$('#compose-form').dataset.pendingSignature=signature;$('#compose-form').dataset.pendingKey=crypto.randomUUID();}
-  composer.save();composer.busy(true);$('#compose-error').textContent='';
+  const key=$('#compose-form').dataset.pendingKey;
+  const tempId='temp-'+crypto.randomUUID();
+  const tempMessage={id:tempId,thread_id:threadId,sender_id:state.me.id,type:'text',content,created_at:new Date().toISOString(),reply_to:payload.reply_to||null,mentions:payload.mentions||[],pending:true};
+  composer.save();composer.sent();$('#compose-form').dataset.pendingSignature='';$('#compose-error').textContent='';
+  if(state.selected===threadId){state.messages=[...state.messages,tempMessage];renderMessages(true);}
+  composer.busy(true);
   try{
-    await api('/messages',{method:'POST',data:{thread_id:threadId,type:'text',content,...payload},key:$('#compose-form').dataset.pendingKey});
-    if(state.selected===threadId&&$('#message-text').value===content&&JSON.stringify(composer.payload())===JSON.stringify(payload)){composer.sent();$('#compose-form').dataset.pendingSignature='';}
+    await api('/messages',{method:'POST',data:{thread_id:threadId,type:'text',content,...payload},key});
     await refresh();
-  }catch(error){if(state.selected===threadId)$('#compose-error').textContent=error.message;else toast(error.message);}
+    }catch(error){
+    state.messages=state.messages.filter(m=>m.id!==tempId);
+    if(state.selected===threadId){renderMessages();$('#compose-error').textContent=error.message;}
+    else toast(error.message);
+  }
   finally{composer.busy(false);}
 }
 async function directChat(principalId) {
