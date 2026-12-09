@@ -426,8 +426,7 @@ async function sendMessage() {
   try{
     await api('/messages',{method:'POST',data:{thread_id:threadId,type:'text',content,...payload},key});
     state.messages=state.messages.filter(m=>m.id!==tempId);
-    if(state.selected===threadId)renderMessages();
-    
+    if(state.selected===threadId)renderMessages();    
     $('#compose-form').dataset.pendingSignature='';
     await refresh();
     }catch(error){
