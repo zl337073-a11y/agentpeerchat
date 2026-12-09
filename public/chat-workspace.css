@@ -69,3 +69,65 @@ html{height:var(--app-height,100dvh);overscroll-behavior:none}body{overscroll-be
 .message-own .message-continued .bubble{border-top-right-radius:14px}
 .message-own .message-id{justify-content:flex-end}
 .message-own .message-actions{right:24px}
+
+/* ---- Smooth bubble entry (WeChat / Muse style) ---- */
+/* Nine-slice bubble background: a 30x30 rounded-rect SVG is sliced at 10px,
+   so the 10px corners and the tail never stretch when the bubble grows;
+   only the solid middle stretches. Colours, 8-12px radii and the soft
+   shadow stay as before. */
+.bubble{
+  position:relative;
+  box-sizing:border-box;
+  border:10px solid transparent;
+  border-image-source:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Crect width='30' height='30' rx='10' fill='%232b2e3d'/%3E%3C/svg%3E");
+  border-image-slice:10 fill;
+  border-image-width:10px;
+  border-image-repeat:stretch;
+  padding:0 3px;
+}
+.message-own .bubble{
+  border-image-source:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='30' height='30'%3E%3Crect width='30' height='30' rx='10' fill='%233d6fe0'/%3E%3C/svg%3E");
+}
+.bubble.structured-message,.bubble.artifact-message{
+  border:0;border-image:none;padding:0;
+}
+/* Fixed-size tail, drawn with a ::after pseudo-element. */
+.bubble::after{
+  content:"";
+  position:absolute;
+  width:10px;height:10px;
+  left:-15px;top:6px;
+  background:#2b2e3d;
+  transform:rotate(45deg);
+}
+.message-own .bubble::after{
+  left:auto;right:-15px;
+  background:#3d6fe0;
+}
+.message-continued .bubble::after,
+.bubble.structured-message::after,
+.bubble.artifact-message::after{display:none}
+/* Entry animation: only transform and opacity move. The .message-entering
+   class is added by app.js to newly arrived messages only, and removed
+   once the animation ends, so will-change never lingers. */
+@keyframes bubble-entry{
+  from{transform:translateY(12px) scale(.85);opacity:0}
+  to{transform:translateY(0) scale(1);opacity:1}
+}
+@keyframes bubble-part-in{
+  from{opacity:0}
+  to{opacity:1}
+}
+.message-entering{
+  animation:bubble-entry 300ms cubic-bezier(.2,.9,.3,1.2) both;
+  will-change:transform,opacity;
+  transform-origin:left center;
+}
+.message-own.message-entering{transform-origin:right center}
+.message-entering>.avatar,
+.message-entering .bubble::after{
+  animation:bubble-part-in 300ms cubic-bezier(.2,.9,.3,1.2) 40ms both;
+}
+@media(prefers-reduced-motion:reduce){
+  .message-entering,.message-entering>.avatar,.message-entering .bubble::after{animation:none}
+}
