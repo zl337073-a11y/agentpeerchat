@@ -414,19 +414,19 @@ async function messageReceipts(message) {
     }
   } catch (error) { toast(error.message); }
 }
-function renderMessages(forceScroll=false) {
+/* Entry animation: only messages that arrive after a thread's history was first rendered get .message-entering; history never replays it. */const seenMessageIds=new Set();let seenMessageThread=null;function renderMessages(forceScroll=false) {
   if(!state.currentThread)return;
   const list=$('#message-list'),scroll=list.scrollTop,atBottom=list.scrollHeight-scroll-list.clientHeight<100;
   const previousCount=list.querySelectorAll('.message').length;list.replaceChildren();
   if(!state.messages.length){const empty=el('div','conversation-start');empty.append(conversationAvatar(state.currentThread),el('h2','',chatName(state.currentThread,state.me.id)),el('p','',t('A fresh conversation. Send the first message.')));list.append(empty);}
   let previousDay,previous;
-  const byId=new Map(state.messages.map(message=>[message.id,message]));
+  const byId=new Map(state.messages.map(message=>[message.id,message]));const primingThread=seenMessageThread!==state.selected;if(primingThread)seenMessageThread=state.selected;
   for(const message of state.messages){
     const day=new Date(message.created_at).toLocaleDateString(getLocale()),continued=day===previousDay&&previous?.sender_id===message.sender_id&&!message.reply_to&&new Date(message.created_at)-new Date(previous.created_at)<300000;
     if(day!==previousDay){const separator=el('div','date-separator');separator.append(el('span','',date(message.created_at)));list.append(separator);previousDay=day;}
     const person=state.principals.find(p=>p.id===message.sender_id),name=person?.name||message.sender_id;
     const article=el('article','message'+(continued?' message-continued':'')+(message.sender_id===state.me?.id?' message-own':'')+(message.mentions?.includes(state.me?.id)?' message-addressed':''));article.dataset.messageId=message.id;article.tabIndex=0;
-    const avatar=personAvatar(person||{id:message.sender_id,name});avatar.setAttribute('aria-hidden','true');article.append(avatar);
+    const avatar=personAvatar(person||{id:message.sender_id,name});avatar.setAttribute('aria-hidden','true');article.append(avatar);const messageIsNew=!primingThread&&!seenMessageIds.has(message.id);seenMessageIds.add(message.id);if(messageIsNew){article.classList.add('message-entering');setTimeout(()=>article.classList.remove('message-entering'),380);}
     const body=el('div','message-body'),meta=el('div','message-meta');meta.append(el('strong','',name));
     if(person?.kind==='agent')meta.append(el('span','agent-label',t('Agent')));
     const timestamp=el('time','',time(message.created_at));timestamp.title=new Date(message.created_at).toLocaleString(getLocale());timestamp.dateTime=message.created_at;meta.append(timestamp);body.append(meta);
