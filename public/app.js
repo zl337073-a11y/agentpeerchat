@@ -372,18 +372,47 @@ function receiptLabel(messageId) {
   const counts=state.receiptCounts.get(messageId);
     if(!counts||!counts.total) return t('Sent');
   if(counts.processed===counts.total) return t('Processed');
-  if(counts.processed>0) return t('Read');
+  if(counts.processed>0) return t('Read') + ' ' + counts.processed + '/' + counts.total;
   return t('Sent');
 }
 async function messageReceipts(message) {
   try {
-    const result=await api(`/messages/${message.id}`);
-    openModal(t('Message details'),t('Saved messages show as processed after the recipient acknowledges them.'),async()=>$('#modal').close());
-    const list=el('div','receipt-list');
-    for(const receipt of result.receipts){const row=el('div','receipt-person');row.append(el('strong','',humanName(receipt.recipient_id)),el('span','',receipt.acked_at?t('Processed at {0}',time(receipt.acked_at)):t('Awaiting processing')));list.append(row);}
-    $('#modal-fields').append(list);$('#modal-submit').textContent=t('Close');
-    if(result.receipts.some(r=>r.recipient_id===state.me.id&&!r.acked_at)){$('#modal-submit').textContent=t('Mark as processed');state.modalAction=async()=>{await api(`/messages/${message.id}/ack`,{method:'POST'});$('#modal').close();await loadMessages();};}
-  } catch(error){toast(error.message);}
+    const result = await api(`/messages/${message.id}`);
+    openModal(t('消息详情'), t('已读表示对方已确认收到并处理，不是阅读回执。'), async () => $('#modal').close());
+    const read = [], unread = [];
+    for (const receipt of result.receipts) {
+      (receipt.acked_at ? read : unread).push(receipt);
+    }
+    read.sort((a, b) => String(b.acked_at).localeCompare(String(a.acked_at)));
+    unread.sort((a, b) => humanName(a.recipient_id).localeCompare(humanName(b.recipient_id), getLocale()));
+    const list = el('div', 'receipt-list');
+    const section = (title, rows, status) => {
+      const head = el('div', 'receipt-group-title', title);
+      list.append(head);
+      for (const receipt of rows) {
+        const person = state.principals.find(p => p.id === receipt.recipient_id)
+          || { id: receipt.recipient_id, name: humanName(receipt.recipient_id) };
+        const row = el('div', 'receipt-person');
+        row.append(personAvatar(person));
+        const name = el('div', 'receipt-person-name');
+        name.append(el('strong', '', person.name));
+        if (person.kind === 'agent') name.append(el('small', '', t('Agent')));
+        row.append(name);
+        row.append(el('span', '', receipt.acked_at
+          ? t('于 {0} 已读', time(receipt.acked_at))
+          : t('未读')));
+        list.append(row);
+      }
+    };
+    section(t('已读 {0} 人', read.length), read);
+    section(t('未读 {0} 人', unread.length), unread);
+    $('#modal-fields').append(list);
+    $('#modal-submit').textContent = t('Close');
+    if (result.receipts.some(r => r.recipient_id === state.me.id && !r.acked_at)) {
+      $('#modal-submit').textContent = t('Mark as processed');
+      state.modalAction = async () => { await api(`/messages/${message.id}/ack`, { method: 'POST' }); $('#modal').close(); await loadMessages(); };
+    }
+  } catch (error) { toast(error.message); }
 }
 function renderMessages(forceScroll=false) {
   if(!state.currentThread)return;
