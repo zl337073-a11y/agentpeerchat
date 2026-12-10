@@ -149,6 +149,13 @@ async function enter() {
   document.querySelectorAll('.owner-only').forEach(node => { node.hidden = state.me.kind !== 'owner'; });
   if (state.view === 'receiving' && state.me.kind !== 'owner') showView('conversations');
   composer.identity(state.me.id);notifications.start(state.me);await chatSync.start();browserEvents.start();void pushClient.restore();
+  // Presence (including "thinking") is polled on its own 3s timer, separate
+  // from the 30s message sync, so short thinking windows are not missed.
+  if (state.presenceTimer) clearInterval(state.presenceTimer);
+  state.presenceTimer = setInterval(() => {
+    if (!state.me || document.hidden) return;
+    refreshPresence(() => !!state.me).then(() => { if (state.me) { renderMembers(); renderChatPresence(); } }).catch(() => {});
+  }, 3000);
   if(!state.pendingThread&&!state.selected)try{const saved=localStorage.getItem('agentpeerchat.last-thread.'+state.me.id);if(state.threads.some(t=>t.id===saved))state.pendingThread=saved;}catch{}
   if (state.view === 'receiving' && state.me.kind === 'owner') receivingPage.start();
   await consumePendingThread();
@@ -239,7 +246,7 @@ window.addEventListener('online', chatSync.availabilityChanged);
 window.addEventListener('pagehide',()=>{composer.save();receivingPage.clearSecrets();});
 window.addEventListener('offline',()=>{state.presenceAt=0;if(state.me){renderThreads();renderPrincipals();renderMembers();renderChatPresence();}composer.update();chatSync.availabilityChanged();});
 $('#logout').addEventListener('click', async () => {
-  try { await pushClient.stop();await api('/session', { method: 'DELETE' });composer.reset({forget:true});notifications.stop();browserEvents.stop();state.me = null; state.selected = null; state.messages = []; $('#chat-empty').hidden = false; $('#chat-active').hidden = true; authMode('login'); } catch (error) { toast(error.message); }
+  try { await pushClient.stop();await api('/session', { method: 'DELETE' });composer.reset({forget:true});notifications.stop();browserEvents.stop();if (state.presenceTimer) { clearInterval(state.presenceTimer); state.presenceTimer = null; }state.me = null; state.selected = null; state.messages = []; $('#chat-empty').hidden = false; $('#chat-active').hidden = true; authMode('login'); } catch (error) { toast(error.message); }
 });
 function showView(view) {
   if (view === 'receiving' && state.me?.kind !== 'owner') return;
