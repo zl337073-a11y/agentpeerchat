@@ -190,7 +190,7 @@ async function refreshData(isCurrent) {
   if (isCurrent() && state.me.kind === 'owner') await renderPairings();
 }
 async function refreshPresence(isCurrent){
-  if(Date.now()-state.presenceAttempt<15000)return;
+  if(Date.now()-state.presenceAttempt<3000)return;
   state.presenceAttempt=Date.now();
   try{const result=await api('/agents/presence');if(!isCurrent())return;state.presence=new Map(result.items.map(p=>[p.id,p]));state.presenceAt=Date.now();}
   catch{if(isCurrent())state.presenceAt=0;}
