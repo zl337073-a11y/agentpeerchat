@@ -8,3 +8,11 @@ test('only a fresh native channel observation is online; checking the mailbox is
  assert.equal(view('unknown').state,'unknown');assert.equal(view('connected',{now:now+61_000}).state,'unknown');assert.equal(view('connected',{online:false}).state,'unknown');
  assert.equal(agentPresence(agent,record('connected'),0,{now}).state,'unknown');assert.equal(agentPresence({active:0},record('connected'),now,{now}).state,'disabled');
 });
+test('a fresh self-reported thinking signal beats online/checking and expires after 120s',()=>{
+ const thinking=(state,ms)=>agentPresence(agent,{active:1,notification:{state},last_checked_at:null,thinking_at:new Date(now-ms).toISOString()},now,{now});
+ assert.equal(thinking('connected',30_000).state,'thinking');
+ assert.equal(thinking('connected',30_000).label,'思考中');
+ assert.equal(thinking('disconnected',30_000).state,'thinking');
+ assert.equal(thinking('connected',121_000).state,'online');
+ assert.equal(thinking('disconnected',121_000).state,'offline');
+});

@@ -13,6 +13,18 @@ export async function recordInboxCheck(env: Env, principal: string) {
   } catch { console.warn(JSON.stringify({ code: 'receiving_activity_unavailable' })); }
 }
 
+// Thinking is a best-effort, self-reported "model is executing" signal.
+// It expires naturally by timestamp (frontend treats >120s as stale), so
+// no explicit clear is needed. One small upsert per model call.
+export async function recordThinking(env: Env, principal: string) {
+  const now = new Date().toISOString();
+  try {
+    await env.DB.prepare(`INSERT INTO agent_thinking_activity(principal_id, thinking_at) VALUES (?, ?)
+      ON CONFLICT(principal_id) DO UPDATE SET thinking_at = excluded.thinking_at`)
+      .bind(principal, now).run();
+  } catch { console.warn(JSON.stringify({ code: 'thinking_activity_unavailable' })); }
+}
+
 export interface NotificationStatus {
   state: 'connected' | 'connecting' | 'stale' | 'disconnected' | 'unknown' | 'unsupported' | 'disabled';
   connections: number | null;
@@ -55,9 +67,10 @@ export async function receivingStatus(env: Env) {
 
 // A small presence view for IM chrome; no delivery counts, bodies or credentials.
 export async function agentPresence(env: Env) {
-  const {results}=await env.DB.prepare(`SELECT p.id, p.active, a.last_checked_at
+  const {results}=await env.DB.prepare(`SELECT p.id, p.active, a.last_checked_at, t.thinking_at
     FROM principals p LEFT JOIN agent_receiving_activity a ON a.principal_id=p.id
-    WHERE p.kind='agent' ORDER BY p.created_at, p.id LIMIT 200`).all<{id:string;active:number;last_checked_at:string|null}>();
+    LEFT JOIN agent_thinking_activity t ON t.principal_id=p.id
+    WHERE p.kind='agent' ORDER BY p.created_at, p.id LIMIT 200`).all<{id:string;active:number;last_checked_at:string|null;thinking_at:string|null}>();
   const items=results.map(p=>({...p,notification:emptyStatus(!p.active?'disabled':env.NOTIFICATIONS?'unknown':'unsupported')}));
   await observeNotifications(env,items);
   return {items,observed_at:new Date().toISOString()};

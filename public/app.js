@@ -197,7 +197,7 @@ async function refreshPresence(isCurrent){
 }
 function presenceFor(person){return agentPresence(person,state.presence.get(person.id),state.presenceAt);}
 function presenceLabel(person){const status=presenceFor(person),record=state.presence.get(person.id);return `${person.name}: ${t(status.label)}`+(record?.last_checked_at?` · ${t('Last inbox check')}: ${new Date(record.last_checked_at).toLocaleString(getLocale())}`:'');}
-function presenceBadge(person,withName=false){const status=presenceFor(person),badge=el('span',`agent-presence ${status.state}`);badge.append(el('span','presence-dot'),document.createTextNode((withName?person.name+' · ':'')+t(status.label)));badge.title=presenceLabel(person);return badge;}
+function presenceBadge(person,withName=false){const status=presenceFor(person),badge=el('span',`agent-presence ${status.state}`);badge.append(el('span','presence-dot'),document.createTextNode((withName?person.name+' · ':'')+t(status.label)));if(status.state==='thinking'){const dots=el('span','thinking-dots');dots.append(el('i'),el('i'),el('i'));badge.append(dots);}badge.title=presenceLabel(person);return badge;}
 function renderChatPresence(){
  const target=$('#chat-receiving');target.replaceChildren();const agents=state.members.filter(p=>p.kind==='agent');
  for(const person of agents.slice(0,3))target.append(presenceBadge(person,agents.length>1));

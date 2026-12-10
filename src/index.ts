@@ -1,6 +1,6 @@
 import {pushRoutes,notifyPush} from './push';
 import { realtimeTicket, realtimeConnect, notifyAgents, receiverConnected, browserConnect, notifyBrowsers } from './realtime';
-import { receivingStatus, agentPresence, recordInboxCheck } from './receiving';
+import { receivingStatus, agentPresence, recordInboxCheck, recordThinking } from './receiving';
 import { agentMailbox } from './mailbox';
 import { avatarValue } from './avatar';
 import { pairingPublic, pairingOwner } from './pairing';
@@ -130,6 +130,13 @@ async function api(request: Request, env: Env, url: URL, ctx?: ExecutionContext)
   if (path === '/agents/presence' && method === 'GET') {
     if (p.kind === 'agent') fail(403, 'human_required', 'Use a signed-in workspace viewer.');
     return json(await agentPresence(env));
+  }
+  if (path === '/agents/thinking' && method === 'POST') {
+    // Self-reported "model is executing" signal. An Agent may only mark
+    // itself thinking; the row expires naturally by timestamp (120s).
+    if (p.kind !== 'agent' || identity.tokenKind !== 'access') fail(403, 'agent_required', 'Use a connected Agent identity.');
+    await recordThinking(env, p.id);
+    return json({ ok: true, thinking_at: now() });
   }
   if (path === '/agents/receiving' && method === 'GET') {
     owner(p);
