@@ -1,6 +1,6 @@
 import {pushRoutes,notifyPush} from './push';
 import { realtimeTicket, realtimeConnect, notifyAgents, receiverConnected, browserConnect, notifyBrowsers } from './realtime';
-import { receivingStatus, agentPresence, recordInboxCheck, recordThinking } from './receiving';
+import { receivingStatus, agentPresence, recordInboxCheck, recordThinking, clearThinking } from './receiving';
 import { agentMailbox } from './mailbox';
 import { avatarValue } from './avatar';
 import { pairingPublic, pairingOwner } from './pairing';
@@ -137,6 +137,13 @@ async function api(request: Request, env: Env, url: URL, ctx?: ExecutionContext)
     if (p.kind !== 'agent' || identity.tokenKind !== 'access') fail(403, 'agent_required', 'Use a connected Agent identity.');
     await recordThinking(env, p.id);
     return json({ ok: true, thinking_at: now() });
+  }
+  if (path === '/agents/thinking' && method === 'DELETE') {
+    // Clear the thinking signal when a model call finishes, so the
+    // indicator disappears immediately instead of lingering to expiry.
+    if (p.kind !== 'agent' || identity.tokenKind !== 'access') fail(403, 'agent_required', 'Use a connected Agent identity.');
+    await clearThinking(env, p.id);
+    return json({ ok: true });
   }
   if (path === '/agents/receiving' && method === 'GET') {
     owner(p);

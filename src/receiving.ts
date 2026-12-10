@@ -25,6 +25,16 @@ export async function recordThinking(env: Env, principal: string) {
   } catch { console.warn(JSON.stringify({ code: 'thinking_activity_unavailable' })); }
 }
 
+// Clear the thinking signal when a model call finishes (reply posted,
+// skipped, or failed), so the indicator disappears immediately instead
+// of lingering until the 120s expiry.
+export async function clearThinking(env: Env, principal: string) {
+  try {
+    await env.DB.prepare(`DELETE FROM agent_thinking_activity WHERE principal_id = ?`)
+      .bind(principal).run();
+  } catch { console.warn(JSON.stringify({ code: 'thinking_activity_unavailable' })); }
+}
+
 export interface NotificationStatus {
   state: 'connected' | 'connecting' | 'stale' | 'disconnected' | 'unknown' | 'unsupported' | 'disabled';
   connections: number | null;
