@@ -340,7 +340,7 @@ async function api(request: Request, env: Env, url: URL, ctx?: ExecutionContext)
   }
   match = /^\/threads\/([^/]+)$/.exec(path);
   if (match && method === 'DELETE') {
-    owner(p);
+    await threadAccess(env, match[1], p);
     const targetThread = await env.DB.prepare('SELECT id, kind FROM threads WHERE id = ?').bind(match[1]).first<{ id: string; kind: string }>();
     if (!targetThread) fail(404, 'not_found', 'Thread not found.');
     if (targetThread.kind !== 'group') fail(400, 'not_group', 'Only group threads can be deleted.');
