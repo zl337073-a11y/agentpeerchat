@@ -338,6 +338,22 @@ async function api(request: Request, env: Env, url: URL, ctx?: ExecutionContext)
     const items = results.slice(0, limit).map(row => { const item = { ...row, last_message: row.last_message ? JSON.parse(row.last_message) : null, participants: JSON.parse((row as unknown as { participants: string }).participants) }; return viewerTitle(item, item.participants, p.id); });
     return json({ items, next_cursor: String(items.at(-1)?.cursor ?? after), has_more: results.length > limit });
   }
+  match = /^\/threads\/([^/]+)$/.exec(path);
+  if (match && method === 'DELETE') {
+    owner(p);
+    const targetThread = await env.DB.prepare('SELECT id, kind FROM threads WHERE id = ?').bind(match[1]).first<{ id: string; kind: string }>();
+    if (!targetThread) fail(404, 'not_found', 'Thread not found.');
+    if (targetThread.kind !== 'group') fail(400, 'not_group', 'Only group threads can be deleted.');
+    const members = await threadMembers(env, match[1]);
+    await env.DB.batch([
+      env.DB.prepare('DELETE FROM deliveries WHERE message_id IN (SELECT id FROM messages WHERE thread_id = ?)').bind(match[1]),
+      env.DB.prepare('DELETE FROM messages WHERE thread_id = ?').bind(match[1]),
+      env.DB.prepare('DELETE FROM thread_members WHERE thread_id = ?').bind(match[1]),
+      env.DB.prepare('DELETE FROM threads WHERE id = ?').bind(match[1]),
+    ]);
+    await notifyAgents(env, members.map(m => m.id).filter(id => id !== p.id));
+    return json({ ok: true, deleted: match[1] });
+  }
   match = /^\/threads\/([^/]+)\/members$/.exec(path);
   if (match && method === 'POST') {
     const targetThread = await threadAccess(env, match[1], p);
